@@ -1,0 +1,14 @@
+{
+  "name": "doraemon-vercel-website",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "scripts": { "dev": "vercel dev", "build": "node scripts/check.js" },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.1",
+    "@vercel/blob": "^2.0.0",
+    "multer": "^2.0.2"
+  },
+  "devDependencies": { "vercel": "^48.1.0" }
+}
