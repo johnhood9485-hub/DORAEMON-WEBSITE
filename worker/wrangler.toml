@@ -1,5 +1,0 @@
-name = "doraemon-website-worker"
-main = "src/index.js"
-compatibility_date = "2026-11-30"
-
-# Configure bindings and secrets for your deployment environment.
