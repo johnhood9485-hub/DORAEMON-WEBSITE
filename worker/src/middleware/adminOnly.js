@@ -1,2 +1,4 @@
-// TODO: Enforce admin authorization using trusted server-side identity/role data.
-export {};
+// Server-side administrator identity validation is not implemented. Fail closed.
+export async function requireAdmin() {
+  return null;
+}
