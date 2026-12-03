@@ -1,1 +1,40 @@
+# Dependencies
+node_modules/
+.pnpm-store/
 
+# Environment variables (secrets: bot token, client secret, DB URL, etc.)
+.env
+.env.*
+!.env.example
+
+# Vercel
+.vercel/
+
+# Build output
+dist/
+build/
+.next/
+out/
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Runtime / cache
+.cache/
+.eslintcache
+*.tsbuildinfo
+coverage/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editors
+.vscode/
+.idea/
+*.swp
