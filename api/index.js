@@ -27,11 +27,11 @@ async function dbReady() {
     await q`CREATE INDEX IF NOT EXISTS doraemon_payments_status_idx ON doraemon_payments(status, created_at DESC)`;
     await q`CREATE TABLE IF NOT EXISTS doraemon_bot_status (id integer PRIMARY KEY DEFAULT 1 CHECK (id=1), payload jsonb NOT NULL, updated_at timestamptz NOT NULL DEFAULT now())`;
     await q`INSERT INTO doraemon_settings(key,value) VALUES ('config', ${JSON.stringify(defaults)}::jsonb) ON CONFLICT (key) DO NOTHING`;
-  })();
+  })().catch(e => { schemaReady = undefined; throw e; });
   return schemaReady;
 }
 const b64 = v => Buffer.from(v).toString('base64url');
-function sign(value) { return crypto.createHmac('sha256', process.env.SESSION_SECRET || '').update(value).digest('base64url'); }
+function sign(value) { if (!process.env.SESSION_SECRET) throw new Error('SESSION_SECRET is not configured'); return crypto.createHmac('sha256', process.env.SESSION_SECRET).update(value).digest('base64url'); }
 function cookie(req, name) { const raw = req.headers.cookie || ''; const part = raw.split(';').map(x=>x.trim()).find(x=>x.startsWith(name+'=')); return part ? decodeURIComponent(part.slice(name.length+1)) : ''; }
 function appendCookie(res, value) { const prior=res.getHeader('Set-Cookie'); res.setHeader('Set-Cookie', prior ? [...(Array.isArray(prior)?prior:[prior]), value] : value); }
 function setCookie(res, name, value, maxAge=28800) { appendCookie(res, `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`); }
@@ -52,7 +52,7 @@ async function discordApi(path,token,method='GET',payload) { const r=await fetch
 export default async function handler(req,res) {
   res.setHeader('Cache-Control','no-store');
   try {
-    const url=new URL(req.url,'https://vercel.local'); const p=url.pathname.replace(/^\/api\/?/,'').replace(/\/$/,''); const method=req.method||'GET';
+    const url=new URL(req.url,'https://vercel.local'); const p=(url.searchParams.get('__path') ?? url.pathname.replace(/^\/api\/?/,'')).replace(/\/$/,''); const method=req.method||'GET';
     if (p==='site-config' && method==='GET') { const c=await getConfig(); return json(res,200,{plans:c.plans,payment:c.payment,links:c.links}); }
     if (p==='status' && method==='GET') { await dbReady(); const rows=await sql()`SELECT payload,updated_at FROM doraemon_bot_status WHERE id=1`; if(!rows.length)return json(res,200,{online:false}); const age=(Date.now()-new Date(rows[0].updated_at).getTime())/1000; return json(res,200,{...rows[0].payload,online:age<90,heartbeat_age_seconds:Math.max(0,Math.floor(age))}); }
     if (p==='bot/heartbeat' && method==='POST') { if(!process.env.BOT_HEARTBEAT_SECRET || req.headers['x-bot-secret']!==process.env.BOT_HEARTBEAT_SECRET)return json(res,401,{error:'Invalid bot heartbeat secret'}); const b=await body(req); const payload={guilds:Number(b.guilds||0),members:Number(b.members||0),latency_ms:Number(b.latency_ms||0),uptime_seconds:Number(b.uptime_seconds||0),commands:Number(b.commands||0),shards:Number(b.shards||0)}; await dbReady(); await sql()`INSERT INTO doraemon_bot_status(id,payload,updated_at) VALUES (1,${JSON.stringify(payload)}::jsonb,now()) ON CONFLICT(id) DO UPDATE SET payload=EXCLUDED.payload,updated_at=now()`; return json(res,200,{ok:true}); }

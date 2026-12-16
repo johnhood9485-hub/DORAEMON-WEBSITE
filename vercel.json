@@ -1,8 +1,8 @@
 {
-  "functions": { "api/[...path].js": { "maxDuration": 30, "memory": 1024 } },
+  "functions": { "api/index.js": { "maxDuration": 30, "memory": 1024 } },
   "rewrites": [
-    { "source": "/auth/:path*", "destination": "/api/auth/:path*" },
-    { "source": "/api/:path*", "destination": "/api/:path*" }
+    { "source": "/auth/(.*)", "destination": "/api/index?__path=auth/$1" },
+    { "source": "/api/(.*)", "destination": "/api/index?__path=$1" }
   ],
   "headers": [
     { "source": "/(.*)", "headers": [ { "key": "X-Content-Type-Options", "value": "nosniff" }, { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" } ] }

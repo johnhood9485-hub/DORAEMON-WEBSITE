@@ -254,7 +254,7 @@ const CONFIG = {
   // 2) BOT / WEBSITE API
   // This must be a PUBLIC HTTPS backend URL. HTML alone cannot connect to
   // your Discord bot or securely implement Discord OAuth.
-  API: "",                           // Example: "https://api.yourdomain.com"
+  API: location.origin,              // Same Vercel deployment serves the API
 
   // 3) OWNER / PERSONAL DETAILS (ONLY ENTER DETAILS YOU WANT PUBLIC)
   owner: {
@@ -345,11 +345,21 @@ const effectiveLinks = {...CONFIG.links};
 if (CONFIG.bot.inviteUrl) effectiveLinks.invite = CONFIG.bot.inviteUrl;
 if (CONFIG.owner.email && !effectiveLinks.email) effectiveLinks.email = "mailto:" + CONFIG.owner.email;
 if (CONFIG.premium.contactUrl) effectiveLinks.community = CONFIG.premium.contactUrl;
-$$("[data-l]").forEach(a => {
-  const url = effectiveLinks[a.dataset.l];
-  if (url) a.href = url;
-  else { a.href = "#"; a.addEventListener("click", e => { e.preventDefault(); toast("Add this URL in CONFIG.links."); }); }
-});
+function applyLinks() {
+  $$("[data-l]").forEach(a => { a.href = effectiveLinks[a.dataset.l] || "#"; });
+}
+$$("[data-l]").forEach(a => a.addEventListener("click", e => {
+  if (!effectiveLinks[a.dataset.l]) { e.preventDefault(); toast("This link hasn’t been set up yet."); }
+}));
+applyLinks();
+// Links and premium price saved in the backend override the defaults above.
+fetch(CONFIG.API + "/api/site-config").then(r => r.ok ? r.json() : null).then(c => {
+  if (!c) return;
+  for (const [k, v] of Object.entries(c.links || {})) if (v) effectiveLinks[k] = k === "email" && !v.startsWith("mailto:") ? "mailto:" + v : v;
+  applyLinks();
+  const plan = (c.plans || []).find(x => x.id === "premium");
+  if (plan && plan.price) $("#prem").textContent = plan.price;
+}).catch(() => {});
 
 const commandList = $("#commandList");
 (CONFIG.commands || []).forEach(command => {
@@ -404,9 +414,9 @@ async function tick(){const st=await getStatus();
  const p=$("#pill");p.replaceChildren();const d=document.createElement("div");d.className="big-pill glass "+(st.online?"up":"down");const b=document.createElement("b");const t=document.createElement("span");t.textContent=st.online?"Online":"Offline";d.append(b,t);p.append(d);p.style.marginBottom="20px"}
 tick();setInterval(tick,5000);
 /* discord login: OAuth runs on your API; the site only shows your profile */
-function doLogin(){if(!CONFIG.API){toast("Set CONFIG.API to your bot’s web API to enable Discord login.");return}location.href=CONFIG.API+"/auth/login"}
+function doLogin(){if(!CONFIG.API){toast("Set CONFIG.API to your bot’s web API to enable Discord login.");return}location.href=CONFIG.API+"/api/auth/login"}
 $("#login").onclick=doLogin;$("#usr").onclick=()=>{$("#user").style.display==="flex"?openSheet():doLogin()};
-$("#logout").onclick=async()=>{try{await fetch(CONFIG.API+"/auth/logout",{method:"POST",credentials:"include"})}catch(x){}location.reload()};
+$("#logout").onclick=async()=>{try{await fetch(CONFIG.API+"/api/auth/logout",{method:"POST",credentials:"include"})}catch(x){}location.reload()};
 (async()=>{if(!CONFIG.API)return;try{const r=await fetch(CONFIG.API+"/api/me",{credentials:"include"});if(!r.ok)return;const u=await r.json();
  $("#login").hidden=true;$("#logout").hidden=false;$("#user").style.display="flex";$("#uname").textContent=u.name;if(u.avatar&&u.avatar.startsWith("https://"))$("#uav").src=u.avatar}catch(e){}})();
 route();
