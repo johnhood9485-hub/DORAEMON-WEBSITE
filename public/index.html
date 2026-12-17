@@ -98,6 +98,10 @@ footer{padding:36px 0 10px;color:var(--muted);font-size:.88rem}
 .bar{position:fixed;left:50%;translate:-50% 0;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:25;width:min(94vw,460px);border-radius:999px;display:flex;padding:6px}
 .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:999px;text-decoration:none;font-size:.66rem;font-weight:500;color:var(--muted);background:none;border:0;cursor:pointer;font-family:inherit;transition:background .25s,color .25s}
 .tab.on{color:#fff;background:rgba(255,255,255,.28);box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.buy[hidden]{display:none}.buy img{display:block;width:200px;max-width:100%;margin:14px auto;border-radius:16px;background:#fff}.buy img[hidden]{display:none}
+.buy label{display:block;font-size:.8rem;margin-top:12px;color:var(--muted)}
+.buy input,.buy select{display:block;width:100%;margin-top:5px;padding:11px;border-radius:12px;border:1px solid var(--glass-b);background:rgba(2,30,70,.45);color:#fff;font:inherit;font-size:16px}
+#myPays p{margin-top:12px}
 /* more sheet */
 .scrim{position:fixed;inset:0;z-index:40;background:rgba(2,30,70,.5);opacity:0;pointer-events:none;transition:opacity .25s}
 .scrim.on{opacity:1;pointer-events:auto}
@@ -164,6 +168,14 @@ footer{padding:36px 0 10px;color:var(--muted);font-size:.88rem}
 <section class="page" id="p-premium"><div class="sec" style="padding-top:0"><span class="badge">⚡ PLANS</span><h2 style="margin-top:12px;font-size:1.9rem">Free to start, <span class="glow">Premium</span> to scale</h2><p>Final plans and prices are set by the bot owner.</p>
 <div class="card glass"><h3>Free</h3><div class="price">Free</div><ul><li>Scrims manager</li><li>Tag check</li><li>Basic moderation and utility</li></ul><a class="btn g glass" data-l="invite" target="_blank" rel="noopener">Add to Discord</a></div>
 <div class="card glass" style="border-color:rgba(255,210,63,.85)"><h3>Premium</h3><div class="price" id="prem">Contact us</div><ul><li>Everything in Free</li><li>More scrims and tournaments</li><li>Custom reactions for registration</li><li>Priority support</li></ul><a class="btn r" data-l="community" target="_blank" rel="noopener">Get Premium</a></div>
+<form class="card glass buy" id="buy" hidden><h3>Pay with UPI</h3>
+<p id="payTo"></p><img id="payQr" alt="UPI QR code" hidden>
+<label>Plan<select name="planId" id="buyPlan"></select></label>
+<label>UTR / transaction reference<input name="utr" required maxlength="100"></label>
+<label>Payment screenshot or PDF (under 4 MB)<input name="proof" type="file" required accept="image/png,image/jpeg,application/pdf"></label>
+<p class="ex" style="margin:12px 0">Never share your UPI PIN or OTP. Premium starts after the owner checks your payment.</p>
+<button class="btn r" style="width:100%">Submit for approval</button>
+<div id="myPays"></div></form>
 </div></section>
 
 <!-- DOCS -->
@@ -357,9 +369,39 @@ fetch(CONFIG.API + "/api/site-config").then(r => r.ok ? r.json() : null).then(c 
   if (!c) return;
   for (const [k, v] of Object.entries(c.links || {})) if (v) effectiveLinks[k] = k === "email" && !v.startsWith("mailto:") ? "mailto:" + v : v;
   applyLinks();
+  const paid = (c.plans || []).filter(x => x.id !== "free" && !/^free$/i.test(x.price || ""));
+  const pay = c.payment || {};
+  if (paid.length && (pay.upiId || pay.qrUrl)) {
+    $("#buy").hidden = false;
+    $("#payTo").textContent = pay.upiId ? "Pay to " + pay.upiId + (pay.payeeName ? " (" + pay.payeeName + ")" : "") : "Scan the QR code to pay.";
+    if (pay.qrUrl) { $("#payQr").src = pay.qrUrl; $("#payQr").hidden = false; }
+    $("#buyPlan").replaceChildren(...paid.map(x => new Option(x.name + " — " + x.price, x.id)));
+    loadMyPays();
+  }
   const plan = (c.plans || []).find(x => x.id === "premium");
   if (plan && plan.price) $("#prem").textContent = plan.price;
 }).catch(() => {});
+
+async function loadMyPays() {
+  const r = await fetch(CONFIG.API + "/api/my-payments");
+  if (!r.ok) return;
+  $("#myPays").replaceChildren(...(await r.json()).map(x => {
+    const p = document.createElement("p"); p.textContent = x.plan_name + " · " + x.amount + " · " + x.status; return p;
+  }));
+}
+$("#buy").addEventListener("submit", async e => {
+  e.preventDefault();
+  const f = e.target, b = f.querySelector("button");
+  if (f.proof.files[0].size > 4e6) return toast("File must be under 4 MB.");
+  b.disabled = true;
+  try {
+    const r = await fetch(CONFIG.API + "/api/purchase", { method: "POST", body: new FormData(f) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || "Could not submit. Try again.");
+    toast(j.message); f.utr.value = ""; f.proof.value = ""; loadMyPays();
+  } catch (x) { toast(x.message); }
+  b.disabled = false;
+});
 
 const commandList = $("#commandList");
 (CONFIG.commands || []).forEach(command => {
