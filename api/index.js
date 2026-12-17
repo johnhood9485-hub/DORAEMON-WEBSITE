@@ -15,9 +15,21 @@ const defaults = {
   discord: { guildId: '', premiumRoleId: '' }
 };
 let schemaReady;
+function databaseUrl() {
+  const e = process.env;
+  const direct = e.DATABASE_URL || e.DORAEMON_DATABASE_URL || e.DORAEMON_POSTGRES_URL || e.POSTGRES_URL;
+  if (direct) return direct;
+  const host = e.DORAEMON_PGHOST || e.DORAEMON_POSTGRES_HOST;
+  const user = e.DORAEMON_PGUSER || e.DORAEMON_POSTGRES_USER;
+  const password = e.DORAEMON_PGPASSWORD || e.DORAEMON_POSTGRES_PASSWORD;
+  const name = e.DORAEMON_PGDATABASE || e.DORAEMON_POSTGRES_DATABASE;
+  if (host && user && password && name) return `postgresql://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${host}/${encodeURIComponent(name)}?sslmode=require`;
+  return '';
+}
 const sql = () => {
-  if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not configured. Connect a Neon Postgres database.');
-  return neon(process.env.DATABASE_URL);
+  const url = databaseUrl();
+  if (!url) throw new Error('Database is not configured. Set DATABASE_URL or the DORAEMON_ Neon variables.');
+  return neon(url);
 };
 async function dbReady() {
   if (!schemaReady) schemaReady = (async () => {
