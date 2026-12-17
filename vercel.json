@@ -1,4 +1,8 @@
 {
+  "framework": null,
+  "installCommand": "npm install",
+  "buildCommand": "npm run build",
+  "outputDirectory": "public",
   "functions": { "api/index.js": { "maxDuration": 30, "memory": 1024 } },
   "rewrites": [
     { "source": "/auth/(.*)", "destination": "/api/index?__path=auth/$1" },
